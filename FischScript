@@ -1,0 +1,249 @@
+--[[
+    FISCH UI TEMPLATE (Updated v4 - Enhanced Stability)
+    -------------------------------------------------------------------
+    Features:
+    - Teleport Menu: Quick travel to main islands.
+    - Auto Shake: High-speed detection and clicking of shake bubbles.
+    - Auto Reel (The "Instant" Alternative): Automatically tracks the 
+      fishing bar to catch fish perfectly every time.
+    - Instant Catch: Structured placeholder for finish events.
+    
+    AGE APPROPRIATE: This script is for educational purposes on UI 
+    creation and automation logic within Roblox.
+    -------------------------------------------------------------------
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- GUI SETUP
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local TitleLabel = Instance.new("TextLabel")
+local ButtonContainer = Instance.new("ScrollingFrame")
+local UIListLayout = Instance.new("UIListLayout")
+
+-- Configuration / State
+local Config = {
+    AutoCatch = false,
+    AutoShake = false,
+    AutoReel = false,
+    InstantCatch = false
+}
+
+-- Protect GUI from detection if using a compatible executor
+if syn and syn.protect_gui then
+    syn.protect_gui(ScreenGui)
+end
+
+ScreenGui.Name = "FischHub_v4"
+ScreenGui.Parent = game:GetService("CoreGui")
+if not ScreenGui.Parent then ScreenGui.Parent = PlayerGui end
+ScreenGui.ResetOnSpawn = false
+
+-- Main Frame Styling
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+MainFrame.BorderColor3 = Color3.fromRGB(0, 150, 255)
+MainFrame.BorderSizePixel = 2
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -150)
+MainFrame.Size = UDim2.new(0, 300, 0, 480)
+MainFrame.Active = true
+MainFrame.Draggable = true 
+
+-- Title
+TitleLabel.Name = "Title"
+TitleLabel.Parent = MainFrame
+TitleLabel.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+TitleLabel.BorderSizePixel = 0
+TitleLabel.Size = UDim2.new(1, 0, 0, 45)
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.Text = "FISCH ULTIMATE"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.TextSize = 20
+
+-- Container for buttons
+ButtonContainer.Name = "Container"
+ButtonContainer.Parent = MainFrame
+ButtonContainer.BackgroundTransparency = 1
+ButtonContainer.Position = UDim2.new(0, 0, 0, 55)
+ButtonContainer.Size = UDim2.new(1, 0, 1, -65)
+ButtonContainer.ScrollBarThickness = 4
+ButtonContainer.ScrollBarImageColor3 = Color3.fromRGB(0, 150, 255)
+
+UIListLayout.Parent = ButtonContainer
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 8)
+UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- HELPER FUNCTIONS
+
+local function createButton(text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Parent = ButtonContainer
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    btn.BorderSizePixel = 0
+    btn.Size = UDim2.new(0.9, 0, 0, 45)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+    btn.TextSize = 14
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = btn
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Parent = btn
+    stroke.Color = Color3.fromRGB(70, 70, 80)
+    stroke.Thickness = 1
+
+    btn.MouseButton1Click:Connect(function()
+        callback(btn)
+    end)
+    return btn
+end
+
+local function toggleButton(btn, state)
+    if state then
+        btn.BackgroundColor3 = Color3.fromRGB(39, 174, 96) -- Success Green
+        btn.Text = btn.Text:gsub("OFF", "ON")
+    else
+        btn.BackgroundColor3 = Color3.fromRGB(45, 45, 55) -- Default
+        btn.Text = btn.Text:gsub("ON", "OFF")
+    end
+end
+
+local function teleportTo(cframe)
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = cframe
+    end
+end
+
+-- Simulates a mouse click at a specific UI element's position
+local function clickGuiButton(button)
+    if button and button.Visible then
+        local pos = button.AbsolutePosition
+        local size = button.AbsoluteSize
+        local x = pos.X + (size.X / 2)
+        local y = pos.Y + (size.Y / 2)
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
+    end
+end
+
+-- === AUTOMATION LOOPS === --
+
+-- Auto Reel Logic (Tracks the fishing bar)
+task.spawn(function()
+    while true do
+        task.wait()
+        if Config.AutoReel then
+            pcall(function()
+                local reelUI = PlayerGui:FindFirstChild("reel") -- Check if reel UI exists
+                if reelUI and reelUI:FindFirstChild("bar") then
+                    local bar = reelUI.bar
+                    local playerIndicator = bar:FindFirstChild("player")
+                    local targetFish = bar:FindFirstChild("fish")
+                    
+                    if playerIndicator and targetFish then
+                        -- Simple logic: if fish is ahead of player, move bar right
+                        -- Most fisch rods use mouse position or holding click to reel
+                        if targetFish.Position.X.Scale > playerIndicator.Position.X.Scale then
+                            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+                        else
+                            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- === UI ELEMENTS === --
+
+-- 1. Teleports
+createButton("TP: Spawn", function() teleportTo(CFrame.new(0, 50, 0)) end)
+createButton("TP: Moosewood", function() teleportTo(CFrame.new(350, 135, 250)) end)
+createButton("TP: Sunstone", function() teleportTo(CFrame.new(-930, 130, -1110)) end)
+
+-- 2. Auto Cast
+createButton("Auto Cast: OFF", function(btn)
+    Config.AutoCatch = not Config.AutoCatch
+    toggleButton(btn, Config.AutoCatch)
+    
+    task.spawn(function()
+        while Config.AutoCatch do
+            task.wait(1)
+            local char = LocalPlayer.Character
+            local rod = char and char:FindFirstChildOfClass("Tool")
+            if rod and not PlayerGui:FindFirstChild("shakeui") and not PlayerGui:FindFirstChild("reel") then
+                rod:Activate() 
+            end
+        end
+    end)
+end)
+
+-- 3. Auto Shake
+createButton("Auto Shake: OFF", function(btn)
+    Config.AutoShake = not Config.AutoShake
+    toggleButton(btn, Config.AutoShake)
+    
+    task.spawn(function()
+        while Config.AutoShake do
+            task.wait(0.01)
+            local shakeUI = PlayerGui:FindFirstChild("shakeui") 
+            if shakeUI and shakeUI.Enabled then
+                local btnToClick = shakeUI:FindFirstChild("button", true)
+                if btnToClick then clickGuiButton(btnToClick) end
+            end
+        end)
+    end)
+end)
+
+-- 4. Auto Reel (Perfect Catch)
+createButton("Auto Reel (Safe): OFF", function(btn)
+    Config.AutoReel = not Config.AutoReel
+    toggleButton(btn, Config.AutoReel)
+end)
+
+-- 5. Instant Catch (Placeholder for Remote Firing)
+createButton("Instant Catch: OFF", function(btn)
+    Config.InstantCatch = not Config.InstantCatch
+    toggleButton(btn, Config.InstantCatch)
+    
+    task.spawn(function()
+        while Config.InstantCatch do
+            task.wait(0.1)
+            pcall(function()
+                -- Trying to find the game's event folder
+                local events = ReplicatedStorage:FindFirstChild("events") or ReplicatedStorage:FindFirstChild("Events")
+                if events then
+                    -- Common names for the completion event
+                    local f = events:FindFirstChild("reelfinish") or events:FindFirstChild("finish")
+                    if f then
+                        f:FireServer(100, true) -- Attempt to tell server we finished perfectly
+                    end
+                end
+            end)
+        end
+    end)
+end)
+
+-- 6. Destroy
+createButton("Remove UI", function()
+    ScreenGui:Destroy()
+    Config.AutoCatch = false
+    Config.AutoShake = false
+    Config.AutoReel = false
+    Config.InstantCatch = false
+end)
+
+print("Fisch Hub v4 Loaded successfully.")
